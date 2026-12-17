@@ -1,0 +1,25 @@
+[project]
+name = "ledger-worker"
+version = "0.1.0"
+description = "Crash-safe Python webhook workers on a PostgreSQL job ledger (demonstration project)"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.setuptools.packages.find]
+include = ["ledgerworker*"]
+
+[tool.setuptools.package-data]
+ledgerworker = ["schema.sql"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]

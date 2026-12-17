@@ -1,0 +1,39 @@
+# Worker instances on a plain Linux VM:
+#   sudo systemctl enable --now ledger-worker@1 ledger-worker@2
+# Type=notify + WatchdogSec: the worker pings systemd from its heartbeat
+# thread and stops pinging if a job hangs, so systemd restarts it. The hung
+# job's lease then expires and another worker reclaims it.
+[Unit]
+Description=ledger-worker background worker %i
+After=network-online.target postgresql.service
+Wants=network-online.target
+# Never give up restarting (e.g. DB down for a few minutes).
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=ledger
+Group=ledger
+WorkingDirectory=/opt/ledger-worker
+EnvironmentFile=/etc/ledger-worker/env
+ExecStart=/opt/ledger-worker/.venv/bin/python -m ledgerworker worker
+Restart=always
+RestartSec=2
+WatchdogSec=60
+KillSignal=SIGTERM
+TimeoutStopSec=90
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

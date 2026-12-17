@@ -1,0 +1,23 @@
+[Unit]
+Description=ledger-worker webhook API
+After=network-online.target postgresql.service
+Wants=network-online.target
+# Never give up restarting (e.g. DB down for a few minutes).
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=ledger
+Group=ledger
+WorkingDirectory=/opt/ledger-worker
+EnvironmentFile=/etc/ledger-worker/env
+ExecStart=/opt/ledger-worker/.venv/bin/python -m ledgerworker api --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

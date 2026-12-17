@@ -1,0 +1,62 @@
+# Local stack: Postgres + API + 2 workers + monitor. Fake adapters by default
+# (no paid APIs). Try:  docker compose up --build
+#                       python scripts/send_test_webhooks.py
+x-app: &app
+  build: .
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://ledger:ledger@db:5432/ledger
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ledger
+      POSTGRES_DB: ledger
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger -d ledger"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *app
+    command: ["api", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    deploy:
+      replicas: 2            # safe: SKIP LOCKED + per-client advisory locks
+    environment:
+      DATABASE_URL: postgresql://ledger:ledger@db:5432/ledger
+      HEARTBEAT_FILE: /tmp/worker-heartbeat
+    stop_grace_period: 60s   # SIGTERM -> finish current job -> exit
+    healthcheck:
+      test: ["CMD", "python", "-m", "ledgerworker", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  monitor:
+    <<: *app
+    command: ["monitor"]
+
+volumes:
+  pgdata:
